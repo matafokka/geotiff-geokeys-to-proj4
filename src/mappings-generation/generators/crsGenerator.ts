@@ -10,6 +10,7 @@ import { datumsGenerator } from "@/mappings-generation/generators/datumsGenerato
 import { verticalCsGenerator } from "@/mappings-generation/generators/verticalCsGenerator";
 import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator";
 import { conversionsGenerator } from "@/mappings-generation/generators/conversionsGenerator";
+import { boxOfCrs, chooseShift, shiftsGenerator } from "@/mappings-generation/generators/shiftsGenerator";
 
 // Some EPSG GCS are using 3D cartesian coordinate systems.
 // See:
@@ -115,7 +116,7 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
     ORDER BY crs.coord_ref_sys_kind DESC, crs.base_crs_code DESC
   `,
 
-  dependencies: [datumsGenerator, verticalCsGenerator, unitsGenerator, conversionsGenerator],
+  dependencies: [datumsGenerator, verticalCsGenerator, unitsGenerator, conversionsGenerator, shiftsGenerator],
 
   onEach: (row, fetchedCRS) => {
     // Combine compound CRS into a single object
@@ -178,6 +179,17 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
     // Begin building CRS
 
     const projObj: Record<string, string | undefined> = { ...proj4ToObj(conversionStr), ...proj4ToObj(datum) };
+
+    // The datum's shift to WGS 84 that PROJ uses for this CRS's area, if any
+    const datumCode = row.datum ?? row.base_datum;
+    const box = boxOfCrs(row.id);
+    const shift = datumCode !== null && box ? chooseShift(datumCode, box) : undefined;
+
+    if (shift) {
+      projObj["+towgs84"] = shift;
+    } else {
+      delete projObj["+towgs84"];
+    }
 
     // Work on the final object
 

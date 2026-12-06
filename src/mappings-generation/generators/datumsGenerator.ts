@@ -1,9 +1,9 @@
-import { KnownDatums } from "@/mappings-generation/predefined-mappings/KnownDatums";
 import { ARGS } from "@/cli/args";
 import { mappingGenerator } from "@/mappings-generation/generators/mappingGenerator";
 import type { WithEpsgId } from "@/mappings-generation/types/misc";
 import { meridiansGenerator } from "@/mappings-generation/generators/meridiansGenerator";
 import { ellipsoidsGenerator } from "@/mappings-generation/generators/ellipsoidsGenerator";
+import { boxOfDatum, chooseShift, shiftsGenerator } from "@/mappings-generation/generators/shiftsGenerator";
 
 interface Row extends WithEpsgId {
   pm: number | null;
@@ -47,7 +47,7 @@ export const datumsGenerator = mappingGenerator<Row, string>(() => {
       ORDER BY member.datum_sequence DESC
     `,
 
-    dependencies: [meridiansGenerator, ellipsoidsGenerator],
+    dependencies: [meridiansGenerator, ellipsoidsGenerator, shiftsGenerator],
 
     onStart: () => (addedIds = {}),
 
@@ -72,8 +72,12 @@ export const datumsGenerator = mappingGenerator<Row, string>(() => {
         str += " +pm=" + meridiansGenerator.state[meridian];
       }
 
-      if (id in KnownDatums) {
-        str += " +towgs84=" + KnownDatums[id];
+      // The shift to WGS 84 that PROJ uses at the centre of the datum's area. CRS choose their own for their area.
+      const box = boxOfDatum(id);
+      const shift = box ? chooseShift(Number(id), box) : undefined;
+
+      if (shift) {
+        str += " +towgs84=" + shift;
       }
 
       return str;

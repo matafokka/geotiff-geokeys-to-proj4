@@ -324,7 +324,9 @@ the updates.
 ### What data sources are used?
 
 1. **Main source:** [official EPSG database](https://epsg.org). The EPSG Geodetic Parameter Dataset is owned by IOGP
-   and used under its [terms of use](https://epsg.org/terms-of-use.html).
+   and used under its [terms of use](https://epsg.org/terms-of-use.html). Generated values are changed only as those
+   terms permit: units are converted, Coordinate Frame rotations are written as Position Vector ones, and the steps of
+   a chain of transformations are summed.
 
 1. [Community data](EPSG/data/AdditionalCRS.js).
 
