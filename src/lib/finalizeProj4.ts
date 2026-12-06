@@ -24,6 +24,12 @@ export function finalizeProj4(obj: Record<string, string | undefined>, geoKeys: 
     delete obj["+lat_0"];
   }
 
+  // Lambert Conic Conformal (1SP) has one standard parallel, at the latitude of origin. PROJ needs it as +lat_1
+  // (without it, PROJ refuses the string). proj4js assumes it already.
+  if (proj === "lcc" && obj["+lat_1"] === undefined && obj["+lat_0"] !== undefined) {
+    obj["+lat_1"] = obj["+lat_0"];
+  }
+
   const crsCode = geoKeys.ProjectedCRSGeoKey ?? geoKeys.ProjectedCSTypeGeoKey;
 
   // Web Mercator requires a sphere.

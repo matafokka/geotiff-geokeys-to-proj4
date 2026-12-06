@@ -73,7 +73,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 27591,
     oldProj4:
-      "+proj=lcc +lat_0=49.5 +lon_0=0 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +no_defs",
+      "+proj=lcc +lat_0=49.5 +lon_0=0 +lat_1=49.5 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +no_defs",
     extProj4:
       "+proj=lcc +lat_1=49.50000000000001 +lat_0=49.50000000000001 +lon_0=0 +k_0=0.999877341 +x_0=600000 +y_0=200000 +a=6378249.2 +b=6356515 +towgs84=-168,-60,320,0,0,0,0 +pm=paris +units=m +no_defs",
   },
