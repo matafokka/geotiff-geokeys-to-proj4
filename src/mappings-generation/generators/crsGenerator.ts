@@ -76,6 +76,28 @@ const TO_IGNORE_ORIENTATION: Record<string, true | undefined> = {
   6500: true,
 };
 
+/**
+ * Turns CS orientation letters (for example, "ne" for north, east) into a value of Proj4's `+axis`, or `undefined` if
+ * the parameter should be left out.
+ *
+ * GeoTIFF doesn't follow EPSG's axis order. GDAL reads a GeoTIFF's model coordinates in the "traditional GIS order"
+ * (OAMS_TRADITIONAL_GIS_ORDER): it swaps north, east axes, so model X is the easting or the longitude, and keeps any
+ * other order (for example, westing, southing) as EPSG gives it. So north, east and east, north axes both mean Proj4's
+ * default, `enu`, which is left out, as PROJ leaves it out of its own Proj4 strings. Other orders are kept.
+ *
+ * Proj4 takes exactly three letters. PROJ refuses two ("Invalid value for axis"), and proj4js ignores them.
+ */
+function toProj4Axis(orientation: string) {
+  const horizontal = orientation.substring(0, 2);
+  const vertical = orientation[2] ?? "u";
+
+  if ((horizontal === "ne" || horizontal === "en") && vertical === "u") {
+    return;
+  }
+
+  return horizontal + vertical;
+}
+
 const ORIENTATION_LETTERS: Record<string, true | undefined> = {};
 
 for (const letter of "nsewud") {
@@ -270,7 +292,11 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
     }
 
     if (orientation && isOrientationValid) {
-      projStr += " +axis=" + orientation;
+      const axis = toProj4Axis(orientation);
+
+      if (axis) {
+        projStr += " +axis=" + axis;
+      }
     }
 
     if (!isAngle && uom.x == uom.y && uom.x) {
