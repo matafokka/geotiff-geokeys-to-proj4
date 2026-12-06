@@ -33,13 +33,17 @@ export const conversionsGenerator = mappingGenerator<Row, string>({
     SELECT
       op.coord_op_code AS id,
       op.coord_op_method_code AS method,
-      json_agg((param.parameter_code, param.parameter_value, uom_code)) AS params
+      -- In EPSG's order of the method's parameters, so that the generated strings don't change between runs
+      json_agg((param.parameter_code, param.parameter_value, uom_code) ORDER BY usage.sort_order) AS params
     FROM
       ${ARGS.schema}.epsg_coordoperation op
       INNER JOIN
         ${ARGS.schema}.epsg_coordoperationmethod method ON op.coord_op_method_code = method.coord_op_method_code
       INNER JOIN
         ${ARGS.schema}.epsg_coordoperationparamvalue param ON op.coord_op_code = param.coord_op_code
+      LEFT JOIN
+        ${ARGS.schema}.epsg_coordoperationparamusage usage
+          ON usage.coord_op_method_code = op.coord_op_method_code AND usage.parameter_code = param.parameter_code
     GROUP BY
       id
   `,
