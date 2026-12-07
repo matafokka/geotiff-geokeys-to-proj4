@@ -156,12 +156,7 @@ async function processImage(image: GeoTIFFImage) {
       //   projObj.conversionParameters,
       // );
 
-      // Project into the target CRS.
-      //
-      // proj4js applies +axis only when you pass `true` as the second argument. Only CRS whose axes
-      // aren't east, north have it, for example, south-oriented grids, whose coordinates are westing
-      // and southing. With `true`, proj4js also returns the Z it computes (the height changes with
-      // the datum shift) instead of the Z you passed in.
+      // Project into the target CRS
       const projectedPoint = projection.forward(point);
 
       // Process projected point...
