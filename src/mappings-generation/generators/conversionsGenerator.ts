@@ -33,7 +33,9 @@ export const conversionsGenerator = mappingGenerator<Row, string>({
     SELECT
       op.coord_op_code AS id,
       op.coord_op_method_code AS method,
-      -- In EPSG's order of the method's parameters, so that the generated strings don't change between runs
+      -- In EPSG's order of the method's parameters. Proj4 doesn't depend on the order, but without ORDER BY it
+      -- follows the query plan, so it could change between runs: in the generated files, and in which value wins in
+      -- onEach() when two EPSG parameters map to the same proj4 parameter.
       json_agg((param.parameter_code, param.parameter_value, uom_code) ORDER BY usage.sort_order) AS params
     FROM
       ${ARGS.schema}.epsg_coordoperation op
