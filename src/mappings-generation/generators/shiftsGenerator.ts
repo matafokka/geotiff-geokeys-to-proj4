@@ -142,7 +142,9 @@ interface Step {
 }
 
 /** Removes the noise that multiplying a decimal by a factor leaves */
-const clean = (x: number) => (x === 0 ? 0 : Number(x.toPrecision(12)));
+function clean(x: number) {
+  return x === 0 ? 0 : Number(x.toPrecision(12));
+}
 
 function format(x: number) {
   const s = String(clean(x));
@@ -186,7 +188,9 @@ function reverse(v: number[]) {
   return v.slice(3).some((x) => x !== 0) ? undefined : v.map((x) => clean(-x));
 }
 
-const sum = (a: number[], b: number[]) => a.map((x, i) => clean(x + b[i]));
+function sum(a: number[], b: number[]) {
+  return a.map((x, i) => clean(x + b[i]));
+}
 
 function toTowgs84(v: number[]) {
   const values = v.slice(3).every((x) => x === 0) ? v.slice(0, 3) : v;
@@ -251,10 +255,14 @@ const shiftsOfDatum: Record<number, Shift[] | undefined> = {};
 const boxes: Record<string, Box | undefined> = {};
 
 /** Area of use of a CRS, or `undefined` if EPSG gives none */
-export const boxOfCrs = (code: number | string) => boxes["epsg_coordinatereferencesystem:" + code];
+export function boxOfCrs(code: number | string) {
+  return boxes["epsg_coordinatereferencesystem:" + code];
+}
 
 /** Area of use of a datum, or `undefined` if EPSG gives none */
-export const boxOfDatum = (code: number | string) => boxes["epsg_datum:" + code];
+export function boxOfDatum(code: number | string) {
+  return boxes["epsg_datum:" + code];
+}
 
 async function generate() {
   const crsRows = await query<{ code: number; datum: number | null }>(`
@@ -275,7 +283,9 @@ async function generate() {
   `);
 
   // The largest box, in square degrees, where a CRS has several
-  const size = (box: Box) => (span(box)[1] - box.w) * (box.n - box.s);
+  function size(box: Box) {
+    return (span(box)[1] - box.w) * (box.n - box.s);
+  }
 
   for (const row of boxRows) {
     const key = row.t + ":" + row.code;
@@ -377,13 +387,13 @@ async function generate() {
     }
   }
 
-  const isSuperseded = (code: number) => {
+  function isSuperseded(code: number) {
     const op = ops[code];
     return supersessionRows.some((r) => {
       const by = ops[r.code === code ? r.by : -1];
       return by && by.deprecated === 0 && by.source === op?.source && by.target === op?.target;
     });
-  };
+  }
 
   for (const code of Object.keys(steps).map(Number)) {
     if (isSuperseded(code)) {
@@ -393,13 +403,13 @@ async function generate() {
 
   // Shifts between pairs of datums, in both directions where that's exact. Key: "from>to".
   const direct: Record<string, Step[] | undefined> = {};
-  const add = (from: number | undefined, to: number | undefined, step: Step) => {
+  function add(from: number | undefined, to: number | undefined, step: Step) {
     if (from !== undefined && to !== undefined && from !== to) {
       (direct[`${from}>${to}`] ??= []).push(step);
     }
-  };
+  }
 
-  const addBothWays = (step: Step & { source: number; target: number }) => {
+  function addBothWays(step: Step & { source: number; target: number }) {
     const from = WGS84.has(step.source) ? WGS84_DATUM : datumOfCrs[step.source];
     const to = WGS84.has(step.target) ? WGS84_DATUM : datumOfCrs[step.target];
     add(from, to, step);
@@ -409,7 +419,7 @@ async function generate() {
     if (!step.v || back) {
       add(to, from, { ...step, v: back, name: "Inverse of " + step.name });
     }
-  };
+  }
 
   for (const step of Object.values(steps)) {
     if (step) {
