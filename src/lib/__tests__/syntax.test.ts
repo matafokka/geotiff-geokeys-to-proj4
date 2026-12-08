@@ -12,7 +12,6 @@ const strings = Object.entries(CRS)
   .map(([code]) => [code, toProj4({ ProjectedCSTypeGeoKey: Number(code) }).proj4] as const);
 
 describe("Proj4 syntax", () => {
-  // PROJ refuses Lambert Conic Conformal without +lat_1 ("|lat_1 + lat_2| should be > 0")
   test("every Lambert Conic Conformal string has +lat_1", () => {
     const missing = strings
       .filter(([, proj4]) => proj4.includes("+proj=lcc") && !proj4.includes("+lat_1="))
