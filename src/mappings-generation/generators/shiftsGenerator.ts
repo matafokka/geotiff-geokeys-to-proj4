@@ -240,6 +240,12 @@ function intersect(a: Box, b: Box): Box | undefined {
     }
   }
 
+  // Back to the Box convention: longitudes within ±180, east less than west if the box crosses the antimeridian
+  if (best) {
+    best.w = best.w >= 180 ? best.w - 360 : best.w;
+    best.e = best.e > 180 ? best.e - 360 : best.e;
+  }
+
   return best;
 }
 
