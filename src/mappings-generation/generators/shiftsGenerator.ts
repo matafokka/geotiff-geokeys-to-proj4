@@ -2,6 +2,8 @@ import { ARGS } from "@/cli/args";
 import { query } from "@/mappings-generation/db";
 import type { Generator } from "@/mappings-generation/generators/mappingGenerator";
 import { once } from "@/shared/utils/misc";
+import { conversionsGenerator, operationParameters } from "@/mappings-generation/generators/conversionsGenerator";
+import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator";
 
 // Datum shifts to WGS 84 ("+towgs84") from the EPSG dataset's own transformations, chosen the way PROJ chooses one.
 //
@@ -98,19 +100,8 @@ const WGS84 = new Set([4326, 4979, 4978]);
 /** WGS 84 ensemble datum */
 const WGS84_DATUM = 6326;
 
-/** Factors to metres, arc-seconds and parts per million. They are powers of ten or exact, except for radians. */
-const UNIT_FACTORS: Record<number, number | undefined> = {
-  9001: 1, // metre
-  1033: 0.01, // centimetre
-  1025: 0.001, // millimetre
-  9104: 1, // arc-second
-  1031: 0.001, // milliarc-second
-  9113: 0.324, // centesimal second
-  9101: 648000 / Math.PI, // radian
-  9109: 0.648 / Math.PI, // microradian
-  9202: 1, // parts per million
-  1028: 0.001, // parts per billion
-};
+/** The units the shifts are written in, by the base unit of EPSG's unit: metres, arc-seconds and parts per million */
+const TARGET_UNITS: Record<string, number | undefined> = { metre: 9001, radian: 9104, scale: 9202 };
 
 /** dX, dY, dZ, rX, rY, rZ, dS */
 const PARAMETERS = [8605, 8606, 8607, 8608, 8609, 8610, 8611];
@@ -123,7 +114,6 @@ interface OpRow {
   source: number;
   target: number;
   accuracy: number | null;
-  params: [number, number, number][] | null;
   w: number | null;
   s: number | null;
   e: number | null;
@@ -159,19 +149,22 @@ function format(x: number) {
 function toParameters(row: OpRow) {
   const values = [0, 0, 0, 0, 0, 0, 0];
 
-  for (const [code, value, uom] of row.params ?? []) {
+  for (const { f1: code, f2: value, f3: uom } of operationParameters[row.code] ?? []) {
     const i = PARAMETERS.indexOf(code);
-    const factor = UNIT_FACTORS[uom];
 
     if (i === -1) {
       continue;
     }
 
-    if (factor === undefined || value === null) {
+    const unit = uom === null ? undefined : unitsGenerator.state[uom];
+    const target = unit ? unitsGenerator.state[TARGET_UNITS[unit.t] ?? ""] : undefined;
+
+    if (value === null || !unit || !target) {
       return;
     }
 
-    values[i] = clean(value * factor);
+    // Through the target unit's own factor, so that a value already in that unit stays as it is
+    values[i] = clean((value * unit.m) / target.m);
   }
 
   if (COORDINATE_FRAME.has(row.method)) {
@@ -265,6 +258,9 @@ export function boxOfDatum(code: number | string) {
 }
 
 async function generate() {
+  // The transformations' parameters and their units come from these
+  await Promise.all([conversionsGenerator.generate(), unitsGenerator.generate()]);
+
   const crsRows = await query<{ code: number; datum: number | null }>(`
     SELECT crs.coord_ref_sys_code AS code, COALESCE(crs.datum_code, base.datum_code) AS datum
     FROM ${ARGS.schema}.epsg_coordinatereferencesystem crs
@@ -296,7 +292,7 @@ async function generate() {
     }
   }
 
-  // Single transformations and concatenated operations, with their parameters and their first area of use
+  // Single transformations and concatenated operations, with their first area of use
   const opRows = await query<OpRow>(`
     SELECT
       op.coord_op_code AS code,
@@ -306,10 +302,6 @@ async function generate() {
       op.target_crs_code AS target,
       op.coord_op_accuracy AS accuracy,
       op.deprecated,
-      (
-        SELECT json_agg(json_build_array(pv.parameter_code, pv.parameter_value, pv.uom_code))
-        FROM ${ARGS.schema}.epsg_coordoperationparamvalue pv WHERE pv.coord_op_code = op.coord_op_code
-      ) AS params,
       ext.bbox_west_bound_lon AS w,
       ext.bbox_south_bound_lat AS s,
       ext.bbox_east_bound_lon AS e,
