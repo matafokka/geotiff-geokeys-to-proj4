@@ -76,28 +76,6 @@ const TO_IGNORE_ORIENTATION: Record<string, true | undefined> = {
   6500: true,
 };
 
-/**
- * Turns CS orientation letters (for example, "ne" for north, east) into a value of Proj4's `+axis`, or `undefined` if
- * the parameter should be left out.
- *
- * GeoTIFF doesn't follow EPSG's axis order. GDAL reads a GeoTIFF's model coordinates in the "traditional GIS order"
- * (OAMS_TRADITIONAL_GIS_ORDER): it swaps north, east axes, so model X is the easting or the longitude, and keeps any
- * other order (for example, westing, southing) as EPSG gives it. So north, east and east, north axes both mean Proj4's
- * default, `enu`, which is left out, as PROJ leaves it out of its own Proj4 strings. Other orders are kept.
- *
- * Proj4 takes exactly three letters. PROJ refuses two ("Invalid value for axis"), and proj4js ignores them.
- */
-function toProj4Axis(orientation: string) {
-  const horizontal = orientation.substring(0, 2);
-  const vertical = orientation[2] ?? "u";
-
-  if ((horizontal === "ne" || horizontal === "en") && vertical === "u") {
-    return;
-  }
-
-  return horizontal + vertical;
-}
-
 const ORIENTATION_LETTERS: Record<string, true | undefined> = {};
 
 for (const letter of "nsewud") {
@@ -291,12 +269,15 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
       uom[axis] = multiplier.m;
     }
 
-    if (orientation && isOrientationValid) {
-      const axis = toProj4Axis(orientation);
+    // Proj4's +axis takes three letters (PROJ refuses two: "Invalid value for axis"), so 2D CS get "u". GDAL reads
+    // GeoTIFF coordinates in the "traditional GIS order" (OAMS_TRADITIONAL_GIS_ORDER): it swaps north, east axes to
+    // east, north, and keeps any other order (westing, southing, for example) as EPSG gives it. So "neu" means the same
+    // as "enu", Proj4's default, and both are left out, as PROJ leaves them out. Anything else that isn't three letters
+    // is skipped.
+    const proj4Axis = orientation.length === 2 ? orientation + "u" : orientation;
 
-      if (axis) {
-        projStr += " +axis=" + axis;
-      }
+    if (isOrientationValid && proj4Axis.length === 3 && proj4Axis !== "enu" && proj4Axis !== "neu") {
+      projStr += " +axis=" + proj4Axis;
     }
 
     if (!isAngle && uom.x == uom.y && uom.x) {
