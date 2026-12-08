@@ -15,6 +15,9 @@ import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator"
 //    EPSG's Helmert transformations, EPSG's concatenated operations made of them, or, if EPSG links the datum to
 //    WGS 84 in no way at all, a chain through another datum. A longitude rotation in a chain only changes the prime
 //    meridian, which is "+pm". Superseded and deprecated transformations are left out, as PROJ leaves them out.
+//    For a projected or geographic 2D CRS, geocentric and geographic 3D transformations count only when no geographic
+//    2D one overlaps its area: PROJ goes through the datum's geocentric and 3D CRS only when it finds nothing between
+//    the geographic 2D CRS.
 // 2. They are ranked as PROJ ranks them: known accuracy first, then the larger overlap with the CRS's area, then the
 //    better accuracy, then fewer transformations, then a shift of zero (fewer pipeline steps), then the shorter name,
 //    then the name that sorts last.
@@ -36,14 +39,18 @@ import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator"
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7403-L7447
 // - A chain through another datum only when EPSG has no direct link:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4447-L4463
+// - Geocentric and geographic 3D transformations only when nothing is found between the geographic 2D CRS:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4403-L4418
 // - Ranking (SortFunction::compare; the generator leaves out its criteria for grids, ballpark and exportability, which
-//   don't apply to Helmert shifts, and its special cases for two NTF (Paris) names):
+//   don't apply to Helmert shifts, its ETRS89 hub rule, which can't apply with WGS 84 as the target, and its special
+//   cases for two NTF (Paris) names):
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L922-L1160
-// - The overlap and its pseudo area:
+// - The overlap and its pseudo area (the sort's is in degrees, the same up to a constant factor):
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L1444-L1473
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L140-L160
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L119-L127
 // - The choice at a point (pj_get_suggested_operation; the generator leaves out its special cases for unknown area
-//   names and NAD83 HARN), and what counts as offshore:
+//   names, NAD83 HARN, GDA94 and GDA2020), and what counts as offshore:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/trans.cpp#L47-L175
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/coord_operation.cpp#L88
 // - No shift where nothing covers the point (the "ballpark" geographic offset):
@@ -70,8 +77,11 @@ export interface Shift {
   /** Name of the transformation (used for ranking only, as PROJ does) */
   name: string;
 
-  /** Number of transformations PROJ concatenates for it (used for ranking only) */
+  /** Number of transformations PROJ concatenates for it, relative to PROJ's count (used for ranking only) */
   steps: number;
+
+  /** Whether all its transformations are geographic 2D ones (used for choosing only) */
+  geog2D: boolean;
 
   /** Area of use */
   box: Box;
@@ -93,6 +103,14 @@ const HELMERT = [...TRANSLATIONS, ...POSITION_VECTOR, ...COORDINATE_FRAME];
 
 /** Changes only the prime meridian */
 const LONGITUDE_ROTATION = 9601;
+
+/**
+ * Methods between geographic 2D CRS: translations, Position Vector, Coordinate Frame, longitude rotation. The 2D rule
+ * keys on them: a concatenated operation or a chain counts as 2D when all its steps do. (In EPSG's non-deprecated
+ * operations, the only ones read here, a method and its CRS's kind agree, and no concatenated operation mixes the two
+ * kinds.)
+ */
+const GEOG2D = new Set([9603, 9606, 9607, LONGITUDE_ROTATION]);
 
 /** WGS 84: geographic 2D, geographic 3D and geocentric */
 const WGS84 = new Set([4326, 4979, 4978]);
@@ -127,6 +145,7 @@ interface Step {
   acc: number | null;
   name: string;
   steps: number;
+  geog2D: boolean;
   box: Box;
   offshore: boolean;
 }
@@ -362,6 +381,7 @@ async function generate() {
       acc: row.accuracy,
       name: row.name,
       steps: 1,
+      geog2D: GEOG2D.has(row.method),
       box: { w: row.w, s: row.s, e: row.e, n: row.n },
       offshore: (row.extent_name ?? "").includes("- offshore"),
       source: row.source,
@@ -443,6 +463,7 @@ async function generate() {
 
     let v = [0, 0, 0, 0, 0, 0, 0];
     let ok = true;
+    let geog2D = true;
 
     for (const stepCode of path) {
       const step = steps[stepCode];
@@ -455,6 +476,8 @@ async function generate() {
       if (step.v) {
         v = sum(v, step.v);
       }
+
+      geog2D &&= step.geog2D;
     }
 
     if (ok) {
@@ -463,6 +486,7 @@ async function generate() {
         acc: op.accuracy,
         name: op.name,
         steps: path.length,
+        geog2D,
         box: { w: op.w, s: op.s, e: op.e, n: op.n },
         offshore: (op.extent_name ?? "").includes("- offshore"),
         source: op.source,
@@ -502,6 +526,7 @@ async function generate() {
               acc: first.acc !== null && second.acc !== null ? first.acc + second.acc : null,
               name: first.name + " + " + second.name,
               steps: first.steps + second.steps,
+              geog2D: first.geog2D && second.geog2D,
               box,
               offshore: first.offshore || second.offshore,
             });
@@ -518,6 +543,7 @@ async function generate() {
         acc: step.acc,
         name: step.name,
         steps: step.steps,
+        geog2D: step.geog2D,
         box: step.box,
         offshore: step.offshore,
       }));
@@ -530,14 +556,22 @@ async function generate() {
  *
  * @param datum EPSG datum code
  * @param box Area of use of the CRS (or of the datum)
+ * @param from2D Whether the CRS is projected or geographic 2D (or it's a datum): then geocentric and geographic 3D
+ * transformations count only when no geographic 2D one overlaps the area, as PROJ looks for them only then
  * @returns "+towgs84" value; an empty string if PROJ shifts nothing there; or `undefined` if the EPSG dataset has no
  * transformation for this datum
  */
-export function chooseShift(datum: number, box: Box): string | undefined {
-  const candidates = (shiftsOfDatum[datum] ?? [])
+export function chooseShift(datum: number, box: Box, from2D = true): string | undefined {
+  const overlapping = (shiftsOfDatum[datum] ?? [])
     .map((shift) => ({ shift, overlap: intersect(shift.box, box) }))
     .filter((c) => c.overlap)
     .map(({ shift, overlap }) => ({ shift, overlap: pseudoArea(overlap!), area: pseudoArea(shift.box) }));
+
+  // From a 2D CRS, geocentric and 3D transformations only when no geographic 2D one overlaps: PROJ goes through the
+  // datum's other CRS only when it finds nothing between the geographic 2D CRS.
+  // https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4403-L4418
+  const geog2D = overlapping.filter((c) => c.shift.geog2D);
+  const candidates = from2D && geog2D.length ? geog2D : overlapping;
 
   if (!candidates.length) {
     return;

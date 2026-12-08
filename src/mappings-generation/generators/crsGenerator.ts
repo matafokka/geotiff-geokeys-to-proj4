@@ -183,7 +183,8 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
     // The datum's shift to WGS 84 that PROJ uses for this CRS's area, if any
     const datumCode = row.datum ?? row.base_datum;
     const box = boxOfCrs(row.id);
-    const shift = datumCode !== null && box ? chooseShift(datumCode, box) : undefined;
+    const from2D = row.type === "projected" || row.type === "geographic 2D";
+    const shift = datumCode !== null && box ? chooseShift(datumCode, box, from2D) : undefined;
 
     if (shift) {
       projObj["+towgs84"] = shift;
