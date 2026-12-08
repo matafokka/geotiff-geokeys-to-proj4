@@ -14,7 +14,8 @@ import { once } from "@/shared/utils/misc";
 //    WGS 84 in no way at all, a chain through another datum. A longitude rotation in a chain only changes the prime
 //    meridian, which is "+pm". Superseded and deprecated transformations are left out, as PROJ leaves them out.
 // 2. They are ranked as PROJ ranks them: known accuracy first, then the larger overlap with the CRS's area, then the
-//    better accuracy, then a shift of zero (fewer steps), then the shorter name, then the name that sorts last.
+//    better accuracy, then fewer transformations, then a shift of zero (fewer pipeline steps), then the shorter name,
+//    then the name that sorts last.
 // 3. At the centre, the first candidate whose area contains it is taken, unless a later one is more accurate, or as
 //    accurate with a smaller area (an offshore one doesn't replace another). If none contains the centre, PROJ uses
 //    no shift there ("ballpark"), and neither does the string.
@@ -42,6 +43,9 @@ export interface Shift {
 
   /** Name of the transformation (used for ranking only, as PROJ does) */
   name: string;
+
+  /** Number of transformations PROJ concatenates for it (used for ranking only) */
+  steps: number;
 
   /** Area of use */
   box: Box;
@@ -108,6 +112,7 @@ interface Step {
   v?: number[];
   acc: number | null;
   name: string;
+  steps: number;
   box: Box;
   offshore: boolean;
 }
@@ -327,6 +332,7 @@ async function generate() {
     const step = {
       acc: row.accuracy,
       name: row.name,
+      steps: 1,
       box: { w: row.w, s: row.s, e: row.e, n: row.n },
       offshore: (row.extent_name ?? "").includes("- offshore"),
       source: row.source,
@@ -427,6 +433,7 @@ async function generate() {
         v,
         acc: op.accuracy,
         name: op.name,
+        steps: path.length,
         box: { w: op.w, s: op.s, e: op.e, n: op.n },
         offshore: (op.extent_name ?? "").includes("- offshore"),
         source: op.source,
@@ -465,6 +472,7 @@ async function generate() {
               v: first.v ? sum(first.v, second.v) : second.v,
               acc: first.acc !== null && second.acc !== null ? first.acc + second.acc : null,
               name: first.name + " + " + second.name,
+              steps: first.steps + second.steps,
               box,
               offshore: first.offshore || second.offshore,
             });
@@ -480,6 +488,7 @@ async function generate() {
         t: toTowgs84(step.v!),
         acc: step.acc,
         name: step.name,
+        steps: step.steps,
         box: step.box,
         offshore: step.offshore,
       }));
@@ -521,7 +530,12 @@ export function chooseShift(datum: number, box: Box): string | undefined {
       return accA - accB;
     }
 
-    // A shift of zero takes fewer steps in PROJ's pipeline, which PROJ prefers
+    // Fewer transformations (PROJ's "the less intermediate steps, the better")
+    if (a.shift.steps !== b.shift.steps) {
+      return a.shift.steps - b.shift.steps;
+    }
+
+    // A shift of zero takes fewer steps in PROJ's pipeline, which PROJ prefers next
     const zeroA = /^[0,]+$/.test(a.shift.t);
     const zeroB = /^[0,]+$/.test(b.shift.t);
 
