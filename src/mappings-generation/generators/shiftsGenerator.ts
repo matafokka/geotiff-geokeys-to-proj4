@@ -25,6 +25,30 @@ import { once } from "@/shared/utils/misc";
 // Position Vector ones, the steps of a chain are summed, and a transformation is reversed only when it is translations
 // alone, whose reverse is exact.
 
+// Where each rule comes from in PROJ 9.9.0:
+// - Candidates overlapping the CRS's area (proj_create_crs_to_crs asks for a partial intersection with the smaller of
+//   the two CRS's areas):
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L569
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L1263-L1291
+// - Deprecated and superseded operations left out:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7403-L7447
+// - A chain through another datum only when EPSG has no direct link:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4447-L4463
+// - Ranking (SortFunction::compare; the generator leaves out its criteria for grids, ballpark and exportability, which
+//   don't apply to Helmert shifts, and its special cases for two NTF (Paris) names):
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L922-L1160
+// - The overlap and its pseudo area:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L1444-L1473
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L119-L127
+// - The choice at a point (pj_get_suggested_operation; the generator leaves out its special cases for unknown area
+//   names and NAD83 HARN), and what counts as offshore:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/trans.cpp#L47-L175
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/coord_operation.cpp#L88
+// - No shift where nothing covers the point (the "ballpark" geographic offset):
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L2298-L2349
+// - Coordinate Frame rotations written as Position Vector ones, as PROJ writes +towgs84:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/transformation.cpp#L194
+
 /** Geographic bounding box. East is less than west if the box crosses the antimeridian. */
 export interface Box {
   w: number;
@@ -174,7 +198,10 @@ function span(box: Box) {
   return [box.w, box.e < box.w ? box.e + 360 : box.e];
 }
 
-/** PROJ's "pseudo area": the box's area on a unit sphere */
+/**
+ * PROJ's "pseudo area": the box's area on a unit sphere.
+ * https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L119-L127
+ */
 function pseudoArea(box: Box) {
   const [w, e] = span(box);
   const rad = Math.PI / 180;
@@ -514,28 +541,33 @@ export function chooseShift(datum: number, box: Box): string | undefined {
     return;
   }
 
+  // PROJ's SortFunction::compare:
+  // https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L922-L1160
   candidates.sort((a, b) => {
     const accA = a.shift.acc;
     const accB = b.shift.acc;
 
+    // Known accuracy first (#L982-L990)
     if ((accA === null) !== (accB === null)) {
       return accA === null ? 1 : -1;
     }
 
+    // The larger overlap with the CRS's area (#L1003-L1016)
     if (a.overlap !== b.overlap) {
       return b.overlap - a.overlap;
     }
 
+    // The better accuracy (#L1018-L1024)
     if (accA !== null && accB !== null && accA !== accB) {
       return accA - accB;
     }
 
-    // Fewer transformations (PROJ's "the less intermediate steps, the better")
+    // Fewer transformations: "the less intermediate steps, the better" (#L1059-L1065)
     if (a.shift.steps !== b.shift.steps) {
       return a.shift.steps - b.shift.steps;
     }
 
-    // A shift of zero takes fewer steps in PROJ's pipeline, which PROJ prefers next
+    // A shift of zero takes fewer steps in PROJ's pipeline, which PROJ prefers next (#L1067-L1077)
     const zeroA = /^[0,]+$/.test(a.shift.t);
     const zeroB = /^[0,]+$/.test(b.shift.t);
 
@@ -543,6 +575,7 @@ export function chooseShift(datum: number, box: Box): string | undefined {
       return zeroA ? -1 : 1;
     }
 
+    // The shorter name, then the name that sorts last (#L1123-L1159)
     if (a.shift.name.length !== b.shift.name.length) {
       return a.shift.name.length - b.shift.name.length;
     }
@@ -550,6 +583,9 @@ export function chooseShift(datum: number, box: Box): string | undefined {
     return a.shift.name > b.shift.name ? -1 : a.shift.name < b.shift.name ? 1 : 0;
   });
 
+  // PROJ's choice at a point: the first that contains it, unless a later one is more accurate, or as accurate with a
+  // smaller area; an offshore one never replaces another.
+  // https://github.com/OSGeo/PROJ/blob/9.9.0/src/trans.cpp#L150-L165
   const [lon, lat] = centre(box);
   let best: (typeof candidates)[number] | undefined;
 
