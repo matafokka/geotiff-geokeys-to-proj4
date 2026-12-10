@@ -61,6 +61,12 @@ const cases: [number, string, Point, Point][] = [
     [6.2725, 50.285, 2519464.43263, 5572144.28197],
   ],
   [
+    3398,
+    "chain through another datum (ETRS89), as EPSG's direct link needs a grid file PROJ doesn't have (NTv2)",
+    [12.7, 50.93, 4549317.89437, 5644090.09917],
+    [12.295, 50.565, 4521007.50153, 5603293.90614],
+  ],
+  [
     3374,
     "chain through another datum (ED50), the first of 2 candidates",
     [-6.91, 61.87, 610222.18483, 6861549.37329],
