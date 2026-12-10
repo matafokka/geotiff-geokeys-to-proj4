@@ -3,7 +3,18 @@ import { mappingGenerator } from "@/mappings-generation/generators/mappingGenera
 import type { WithEpsgId } from "@/mappings-generation/types/misc";
 import { meridiansGenerator } from "@/mappings-generation/generators/meridiansGenerator";
 import { ellipsoidsGenerator } from "@/mappings-generation/generators/ellipsoidsGenerator";
-import { boxOfDatum, chooseShift, shiftsGenerator } from "@/mappings-generation/generators/shiftsGenerator";
+import {
+  boxOfDatum,
+  chooseShift,
+  primeMeridian,
+  shiftsGenerator,
+} from "@/mappings-generation/generators/shiftsGenerator";
+
+/**
+ * Each datum's prime meridian in degrees, as EPSG gives it. A CRS writes it as its "+pm" where the shift it takes has
+ * no longitude rotation of its own: the datum's string carries the rotation of the shift for the datum's whole area.
+ */
+export const datumMeridians: Record<string, string | undefined> = {};
 
 interface Row extends WithEpsgId {
   pm: number | null;
@@ -68,16 +79,21 @@ export const datumsGenerator = mappingGenerator<Row, string>(() => {
         str += ellipsoidsGenerator.state[ellipsoid]!;
       }
 
-      if (meridian !== null && meridian in meridiansGenerator.state) {
-        str += " +pm=" + meridiansGenerator.state[meridian];
-      }
-
       // The shift to WGS 84 that PROJ uses at the centre of the datum's area. CRS choose their own for their area.
       const box = boxOfDatum(id);
       const shift = box ? chooseShift(Number(id), box) : undefined;
+      datumMeridians[id] =
+        meridian !== null && meridian in meridiansGenerator.state
+          ? String(meridiansGenerator.state[meridian])
+          : undefined;
+      const pm = primeMeridian(datumMeridians[id], shift);
 
-      if (shift) {
-        str += " +towgs84=" + shift;
+      if (pm !== undefined) {
+        str += " +pm=" + pm;
+      }
+
+      if (shift?.towgs84) {
+        str += " +towgs84=" + shift.towgs84;
       }
 
       return str;
