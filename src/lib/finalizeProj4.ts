@@ -24,6 +24,18 @@ export function finalizeProj4(obj: Record<string, string | undefined>, geoKeys: 
     delete obj["+lat_0"];
   }
 
+  // Lambert Conic Conformal (1SP) has one standard parallel, at the latitude of natural origin. PROJ needs it as
+  // +lat_1 (without it, PROJ refuses the string). proj4js assumes it already. The condition also covers Lambert Conic
+  // Near-Conformal, which is written as lcc too, and user-defined geokeys.
+  //
+  // See http://geotiff.maptools.org/proj_list/lambert_conic_conformal_1sp.html, which quotes EPSG:
+  //
+  // > For a one standard parallel Lambert the natural origin of the projected coordinate system is the intersection
+  // > of the standard parallel with the longitude of origin (central meridian).
+  if (proj === "lcc" && obj["+lat_1"] === undefined && obj["+lat_0"] !== undefined) {
+    obj["+lat_1"] = obj["+lat_0"];
+  }
+
   const crsCode = geoKeys.ProjectedCRSGeoKey ?? geoKeys.ProjectedCSTypeGeoKey;
 
   // Web Mercator requires a sphere.

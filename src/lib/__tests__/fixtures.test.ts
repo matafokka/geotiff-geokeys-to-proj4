@@ -38,7 +38,7 @@ const fixtures: Fixture[] = [
     ProjectedCSTypeGeoKey: 32767,
     ProjectionGeoKey: 32767,
     oldProj4:
-      "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +ellps=clrk66 +a=6378206.4 +b=6356583.8 +pm=0 +axis=ne +no_defs",
+      "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +ellps=clrk66 +a=6378206.4 +b=6356583.8 +pm=0 +no_defs",
     extProj4: "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +datum=NAD27 +units=m +no_defs",
   },
 
@@ -48,7 +48,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 21892,
     oldProj4:
-      "+proj=tmerc +lat_0=4.599047222222 +lon_0=-74.080916666667 +k_0=1 +x_0=1000000 +y_0=1000000 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +towgs84=307,304,-318 +axis=en +no_defs",
+      "+proj=tmerc +lat_0=4.599047222222 +lon_0=-74.080916666667 +k_0=1 +x_0=1000000 +y_0=1000000 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +towgs84=307,304,-318 +no_defs",
     extProj4:
       "+proj=tmerc +lat_0=4.599047222222222 +lon_0=-74.08091666666667 +k=1 +x_0=1000000 +y_0=1000000 +ellps=intl +towgs84=307,304,-318,0,0,0,0 +units=m +no_defs",
   },
@@ -73,7 +73,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 27591,
     oldProj4:
-      "+proj=lcc +lat_0=49.5 +lon_0=0 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +axis=en +no_defs",
+      "+proj=lcc +lat_0=49.5 +lon_0=0 +lat_1=49.5 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +no_defs",
     extProj4:
       "+proj=lcc +lat_1=49.50000000000001 +lat_0=49.50000000000001 +lon_0=0 +k_0=0.999877341 +x_0=600000 +y_0=200000 +a=6378249.2 +b=6356515 +towgs84=-168,-60,320,0,0,0,0 +pm=paris +units=m +no_defs",
   },
@@ -102,7 +102,7 @@ const fixtures: Fixture[] = [
     PCSCitationGeoKey: "UTM Zone 17 N with WGS84",
     ProjectedCSTypeGeoKey: 32617,
     oldProj4:
-      "+proj=tmerc +lat_0=0 +lon_0=-81 +k_0=0.9996 +x_0=500000 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +axis=en +no_defs",
+      "+proj=tmerc +lat_0=0 +lon_0=-81 +k_0=0.9996 +x_0=500000 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +no_defs",
     extProj4: "+proj=utm +zone=17 +datum=WGS84 +units=m +no_defs",
   },
 
@@ -156,7 +156,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     GeographicTypeGeoKey: 4326,
     ProjectedCSTypeGeoKey: 32634,
-    oldProj4: "+proj=longlat +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +axis=ne +no_defs",
+    oldProj4: "+proj=longlat +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +no_defs",
     extProj4: "+proj=longlat +datum=WGS84 +no_defs",
   },
 
@@ -171,7 +171,7 @@ const fixtures: Fixture[] = [
     ProjLinearUnitsGeoKey: 9001,
     VerticalCSTypeGeoKey: 8051,
     oldProj4:
-      "+proj=tmerc +lat_0=0 +lon_0=9 +k_0=0.9996 +x_0=500000 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +axis=en +no_defs",
+      "+proj=tmerc +lat_0=0 +lon_0=9 +k_0=0.9996 +x_0=500000 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +no_defs",
     extProj4: "+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs",
   },
   {
@@ -183,7 +183,7 @@ const fixtures: Fixture[] = [
     GeogAngularUnitsGeoKey: 9102,
     ProjectedCSTypeGeoKey: 3857,
     ProjLinearUnitsGeoKey: 9001,
-    oldProj4: "+proj=merc +lon_0=0 +lat_ts=0 +x_0=0 +y_0=0 +ellps=WGS84 +a=6378137 +b=6378137 +pm=0 +axis=en +no_defs",
+    oldProj4: "+proj=merc +lon_0=0 +lat_ts=0 +x_0=0 +y_0=0 +ellps=WGS84 +a=6378137 +b=6378137 +pm=0 +no_defs",
     extProj4:
       "+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs",
   },
@@ -192,7 +192,7 @@ const fixtures: Fixture[] = [
     GTModelTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 3031,
     oldProj4:
-      "+proj=stere +lat_0=-90 +lon_0=0 +lat_ts=-71 +x_0=0 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +axis=en +no_defs",
+      "+proj=stere +lat_0=-90 +lon_0=0 +lat_ts=-71 +x_0=0 +y_0=0 +ellps=WGS84 +a=6378137 +b=6356752.314245179 +pm=0 +no_defs",
     // This is taken from epsg.io and verified manually
     extProj4: "+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs +type=crs",
   },

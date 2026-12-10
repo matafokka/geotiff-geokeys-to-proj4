@@ -275,7 +275,8 @@ the updates.
 
 ### What data sources are used?
 
-1. **Main source:** [official EPSG database](https://epsg.org).
+1. **Main source:** [official EPSG database](https://epsg.org). The EPSG Geodetic Parameter Dataset is owned by IOGP
+   and used under its [terms of use](https://epsg.org/terms-of-use.html).
 
 1. [Community data](EPSG/data/AdditionalCRS.js).
 
