@@ -137,7 +137,8 @@ async function processImage(image: GeoTIFFImage) {
       const crsY = originY + y * ySize;
 
       // DEM or geocentric CRS only: Z coordinate is the pixel's value.
-      // If you don't need heights, you may omit Z coordinate entirely.
+      //
+      // Reading Z is REQUIRED when `projObj.isZRequired` is `true`!
       //
       // In practice, you may encounter DEMs with multiple bands,
       // and heights may not be encoded in the first band.
@@ -156,8 +157,16 @@ async function processImage(image: GeoTIFFImage) {
       //   projObj.conversionParameters,
       // );
 
-      // Project into the target CRS
-      const projectedPoint = projection.forward(point);
+      // Project into the target CRS.
+      //
+      // The second argument enforces axis order
+      // and should always be set to true.
+      //
+      // ALWAYS pass heights when `projObj.isZRequired` is `true`.
+      //
+      // NEVER pass orthometric (measured from geoid) heights
+      // because transformations always treat Z as ellipsoidal height.
+      const projectedPoint = projection.forward(point, true);
 
       // Process projected point...
     }
@@ -179,6 +188,45 @@ Check the [source code](https://github.com/matafokka/geotiff-3d-dem-viewer) for 
 
 1. [File management](https://github.com/matafokka/geotiff-3d-dem-viewer/blob/master/src/components/Menu.tsx).
 1. [Image loading](https://github.com/matafokka/geotiff-3d-dem-viewer/blob/master/src/etc/GeoTIFFManager.ts).
+
+## Handling heights (Z coordinates)
+
+Z coordinates must be read from the raster's pixels. A value of a pixel is a height.
+
+Some images contain multiple bands ("colors"). How to convert bands to heights is specific to each image.
+Most likely, a single band must be chosen.
+
+Pixel values can be:
+
+1. Z coordinates of a geocentric CRS.
+
+   They should be processed by both `geotiff-geokeys-to-proj4` and `proj4`. `projObj.isZRequired` property
+   from the example above tells you when a CRS is geocentric, and Z values must be processed.
+
+1. Orthometrical heights - measured from the geoid (actual Earth surface).
+
+   Must be either:
+
+   1. Converted to ellipsoidal heights, given you have necessary information and math operations to do so.
+   1. Passed to `geotiff-geokeys-to-proj4` and then used without passing them further to proj4.
+
+1. Ellipsoidal heights - measured from the ellipsoid's surface.
+
+   When passed to proj4, a datum shift (height change) is expected when +towgs84 is present at least in one CRS
+   (either image or target).
+
+   In simple words, this parameter changes the ellipsoid size but makes the point stay where they are
+   by subtracting ellipsoid's size difference from the point's height.
+
+   If this parameter is missing but the ellipsoid has changed, the Z values won't be changed, and points
+   will be moved up or down with the ellipsoid.
+
+   Some `+towgs84` parameters are missing in this library.
+
+   Given all that, handling heights is domain-specific. Some general recommendations:
+
+   1. If possible, ask the user what processing strategy they want.
+   1. Otherwise, pass Z values to proj4.
 
 ## Tips
 

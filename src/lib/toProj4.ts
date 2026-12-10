@@ -366,6 +366,14 @@ export function toProj4(geoKeys: GeoKeys) {
     isGCS,
 
     /**
+     * Whether reading and processing Z coordinates by both `geotiff-geokeys-to-proj4` and `proj4` is required.
+     *
+     * At the moment, this is `true` only for geocentric CRSs (`+proj=geocent`) which are defined by X, Y and Z
+     * coordinates.
+     */
+    isZRequired: projObj["+proj"] === "geocent",
+
+    /**
      * Errors that have occurred while processing geokeys.
      *
      * If no errors have occurred then this will be an empty object.
