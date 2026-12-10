@@ -11,11 +11,11 @@ export const PCSKeys: PCSKeysMappings = [
   {
     "ProjStdParallel1GeoKey": {
       "u": 1,
-      "p": "/"
+      "p": "$"
     },
     "ProjStdParallel2GeoKey": {
       "u": 1,
-      "p": "B"
+      "p": "*"
     },
     "ProjCenterLongGeoKey": {
       "u": 1,
@@ -31,11 +31,11 @@ export const PCSKeys: PCSKeysMappings = [
     },
     "ProjCenterNorthingGeoKey": {
       "u": 2,
-      "p": "`"
+      "p": "/"
     },
     "ProjScaleAtCenterGeoKey": {
       "u": 3,
-      "p": "$"
+      "p": "E"
     }
   },
   {
@@ -53,15 +53,15 @@ export const PCSKeys: PCSKeysMappings = [
     },
     "ProjFalseOriginNorthingGeoKey": {
       "u": 2,
-      "p": "`"
+      "p": "/"
     },
     "ProjScaleAtNatOriginGeoKey": {
       "u": 3,
-      "p": "$"
+      "p": "E"
     },
     "ProjStdParallelGeoKey": {
       "u": 1,
-      "p": "/"
+      "p": "$"
     }
   },
   {
@@ -79,7 +79,7 @@ export const PCSKeys: PCSKeysMappings = [
     },
     "ProjFalseNorthingGeoKey": {
       "u": 2,
-      "p": "`"
+      "p": "/"
     },
     "ProjOriginLongGeoKey": {
       "u": 1,
@@ -91,7 +91,7 @@ export const PCSKeys: PCSKeysMappings = [
     },
     "ProjScaleAtOriginGeoKey": {
       "u": 3,
-      "p": "$"
+      "p": "E"
     }
   }
 ]
