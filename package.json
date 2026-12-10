@@ -1,7 +1,7 @@
 {
   "type": "module",
   "name": "geotiff-geokeys-to-proj4",
-  "version": "2026.11.15",
+  "version": "2026.12.10",
   "sideEffects": false,
   "description": "Convert GeoTIFF GeoKey metadata into Proj4 strings",
   "license": "BSD-3-Clause",
