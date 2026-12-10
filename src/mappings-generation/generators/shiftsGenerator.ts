@@ -22,8 +22,9 @@ import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator"
 //    better accuracy, then fewer transformations, then a shift of zero (fewer pipeline steps), then the shorter name,
 //    then the name that sorts last.
 // 3. At the centre, the first candidate whose area contains it is taken, unless a later one is more accurate, or as
-//    accurate with a smaller area (an offshore one doesn't replace another). If none contains the centre, PROJ uses
-//    no shift there ("ballpark"), and neither does the string.
+//    accurate with a smaller area. An offshore one doesn't replace another: one whose area's description (not its
+//    shorter name) says "- offshore", as PROJ reads it. If none contains the centre, PROJ uses no shift there
+//    ("ballpark"), and neither does the string.
 //
 // Values are written as EPSG gives them, changed only as the EPSG Dataset Terms of Use permit (Table 1): units are
 // converted to metres, arc-seconds and parts per million, Coordinate Frame rotations have their signs reversed to
@@ -50,9 +51,17 @@ import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator"
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L140-L160
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L119-L127
 // - The choice at a point (pj_get_suggested_operation; the generator leaves out its special cases for unknown area
-//   names, NAD83 HARN, GDA94 and GDA2020), and what counts as offshore:
+//   names, NAD83 HARN, GDA94 and GDA2020), and what counts as offshore, read from the area's description:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/trans.cpp#L47-L175
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/coord_operation.cpp#L88
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L4585-L4586
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/scripts/build_db.py#L138
+// - The area PROJ gives a chain through another datum, which it builds from a projected CRS and then inverts, and
+//   names after the step whose area lies within the other's:
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L3703-L3707
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/oputils.cpp#L529-L555
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/metadata.cpp#L284-L331
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/metadata.cpp#L889-L910
 // - No shift where nothing covers the point (the "ballpark" geographic offset):
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L2298-L2349
 // - Coordinate Frame rotations written as Position Vector ones, as PROJ writes +towgs84:
@@ -119,7 +128,11 @@ const WGS84 = new Set([4326, 4979, 4978]);
 const WGS84_DATUM = 6326;
 
 /** The units the shifts are written in, by the base unit of EPSG's unit: metres, arc-seconds and parts per million */
-const TARGET_UNITS: Record<string, number | undefined> = { metre: 9001, radian: 9104, scale: 9202 };
+const TARGET_UNITS: Record<string, number | undefined> = {
+  metre: 9001,
+  radian: 9104,
+  scale: 9202,
+};
 
 /** dX, dY, dZ, rX, rY, rZ, dS */
 const PARAMETERS = [8605, 8606, 8607, 8608, 8609, 8610, 8611];
@@ -136,7 +149,7 @@ interface OpRow {
   s: number | null;
   e: number | null;
   n: number | null;
-  extent_name: string | null;
+  area: string | null;
 }
 
 interface Step {
@@ -249,6 +262,21 @@ function intersect(a: Box, b: Box): Box | undefined {
   return best;
 }
 
+/** Whether the inner box lies within the outer one, as PROJ tells: a box around the world contains any other */
+function within(outer: Box, inner: Box) {
+  if (inner.s < outer.s || inner.n > outer.n) {
+    return false;
+  }
+
+  if (outer.w === -180 && outer.e === 180) {
+    return inner.w !== inner.e;
+  }
+
+  const [ow, oe] = span(outer);
+  const [iw, ie] = span(inner);
+  return [-360, 0, 360].some((k) => iw + k >= ow && ie + k <= oe);
+}
+
 function contains(box: Box, lon: number, lat: number) {
   if (lat < box.s || lat > box.n) {
     return false;
@@ -331,7 +359,7 @@ async function generate() {
       ext.bbox_south_bound_lat AS s,
       ext.bbox_east_bound_lon AS e,
       ext.bbox_north_bound_lat AS n,
-      ext.extent_name
+      ext.extent_description AS area
     FROM ${ARGS.schema}.epsg_coordoperation op
       LEFT JOIN LATERAL (
         SELECT e.* FROM ${ARGS.schema}.epsg_usage u
@@ -389,7 +417,7 @@ async function generate() {
       steps: 1,
       geog2D: GEOG2D.has(row.method),
       box: { w: row.w, s: row.s, e: row.e, n: row.n },
-      offshore: (row.extent_name ?? "").includes("- offshore"),
+      offshore: (row.area ?? "").includes("- offshore"),
       source: row.source,
       target: row.target,
     };
@@ -494,7 +522,7 @@ async function generate() {
         steps: path.length,
         geog2D,
         box: { w: op.w, s: op.s, e: op.e, n: op.n },
-        offshore: (op.extent_name ?? "").includes("- offshore"),
+        offshore: (op.area ?? "").includes("- offshore"),
         source: op.source,
         target: op.target,
       });
@@ -534,7 +562,14 @@ async function generate() {
               steps: first.steps + second.steps,
               geog2D: first.geog2D && second.geog2D,
               box,
-              offshore: first.offshore || second.offshore,
+              // PROJ names a chain's area after the step whose area lies within the other's, or gives it no name, so
+              // only that step can make the chain offshore. Where both areas are the same, that's the step to WGS 84
+              // for a projected CRS (PROJ joins the steps from the CRS, then inverts them) and the datum's own step for
+              // a geographic one; the generator takes the projected CRS's. (No two such steps in EPSG v13.108 differ
+              // in being offshore.)
+              offshore: within(first.box, second.box)
+                ? second.offshore
+                : within(second.box, first.box) && first.offshore,
             });
           }
         }
@@ -571,7 +606,11 @@ export function chooseShift(datum: number, box: Box, from2D = true): string | un
   const overlapping = (shiftsOfDatum[datum] ?? [])
     .map((shift) => ({ shift, overlap: intersect(shift.box, box) }))
     .filter((c) => c.overlap)
-    .map(({ shift, overlap }) => ({ shift, overlap: pseudoArea(overlap!), area: pseudoArea(shift.box) }));
+    .map(({ shift, overlap }) => ({
+      shift,
+      overlap: pseudoArea(overlap!),
+      area: pseudoArea(shift.box),
+    }));
 
   // From a 2D CRS, geocentric and 3D transformations only when no geographic 2D one overlaps: PROJ goes through the
   // datum's other CRS only when it finds nothing between the geographic 2D CRS.
