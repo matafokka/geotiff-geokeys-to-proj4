@@ -14,9 +14,10 @@ import { toDeg } from "@/mappings-generation/generators/utils/toDeg";
 //
 // 1. Candidates are the transformations from the CRS's datum to WGS 84 whose area of use overlaps the CRS's area:
 //    EPSG's Helmert transformations, EPSG's concatenated operations made of them, or, if EPSG links the datum to
-//    WGS 84 in no way at all, a chain through another datum. A longitude rotation in a chain only changes the prime
-//    meridian, which is "+pm"; where it rotates by another amount than the datum's prime meridian, its own amount is
-//    written. Superseded and deprecated transformations are left out, as PROJ leaves them out.
+//    WGS 84 in no way that works without grid files, a chain through another datum. A longitude rotation in a chain
+//    only changes the prime meridian, which is "+pm"; where it rotates by another amount than the datum's prime
+//    meridian, its own amount is written. Superseded and deprecated transformations are left out, as PROJ leaves them
+//    out.
 //    For a projected or geographic 2D CRS, geocentric and geographic 3D transformations count only when no geographic
 //    2D one overlaps its area: PROJ goes through the datum's geocentric and 3D CRS only when it finds nothing between
 //    the geographic 2D CRS.
@@ -40,8 +41,14 @@ import { toDeg } from "@/mappings-generation/generators/utils/toDeg";
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L1263-L1291
 // - Deprecated and superseded operations left out:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7403-L7447
-// - A chain through another datum only when EPSG has no direct link:
+// - A chain through another datum only when EPSG has no direct link, leaving out the links that need a grid file
+//   PROJ doesn't have (the round trip has none): an operation needs one when a parameter is a file, and PROJ leaves
+//   those out from the start, or in a rerun when nothing else it can run is found:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4447-L4463
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/singleoperation.cpp#L1755-L1781
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7525-L7528
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L570-L576
+//   https://github.com/OSGeo/PROJ/blob/9.9.0/src/crs_to_crs.cpp#L668-L718
 // - Geocentric and geographic 3D transformations only when nothing is found between the geographic 2D CRS:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4403-L4418
 // - Ranking (SortFunction::compare; the generator leaves out its criteria for grids, ballpark and exportability, which
@@ -408,11 +415,21 @@ async function generate() {
     FROM ${ARGS.schema}.epsg_coordoperationpath ORDER BY concat_operation_code, op_path_step
   `);
 
-  // Datums that EPSG links to WGS 84 directly, by any method (PROJ looks for a chain only when there's no such link)
+  // Datums that EPSG links to WGS 84 directly, by an operation that needs no grid file (PROJ looks for a chain only
+  // when there's no such link: without the grid, it leaves out the operations that need one, such as NTv2's). A
+  // concatenated operation needs one if any of its steps does.
   const linkedRows = await query<{ source: number; target: number }>(`
     SELECT source_crs_code AS source, target_crs_code AS target FROM ${ARGS.schema}.epsg_coordoperation
     WHERE deprecated = 0 AND coord_op_type IN ('transformation', 'concatenated operation')
       AND (source_crs_code IN (${[...WGS84].join(",")}) OR target_crs_code IN (${[...WGS84].join(",")}))
+      AND coord_op_code NOT IN (
+        SELECT v.coord_op_code FROM ${ARGS.schema}.epsg_coordoperationparamvalue v
+        WHERE COALESCE(v.param_value_file_ref, '') <> ''
+        UNION
+        SELECT p.concat_operation_code FROM ${ARGS.schema}.epsg_coordoperationpath p
+          JOIN ${ARGS.schema}.epsg_coordoperationparamvalue v ON v.coord_op_code = p.single_operation_code
+        WHERE COALESCE(v.param_value_file_ref, '') <> ''
+      )
   `);
 
   const linked = new Set(linkedRows.map((r) => datumOfCrs[WGS84.has(r.source) ? r.target : r.source]));
