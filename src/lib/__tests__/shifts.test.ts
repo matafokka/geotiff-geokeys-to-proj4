@@ -1,4 +1,4 @@
-// Holds a dozen CRS to where PROJ (what pyproj, GDAL and QGIS use) puts two points of each, one CRS for each way the
+// Holds 13 CRSs to where PROJ (what pyproj, GDAL and QGIS use) puts two points of each, one for each way the
 // datum shift (+towgs84) is chosen (see shiftsGenerator.ts). The points are the centre of the CRS's area of use and a
 // point a quarter of the way from its south-west corner, put through `cs2cs EPSG:4326 EPSG:<code>` by PROJ 9.9.0 with
 // EPSG v13.108 and no grid files. Each is [longitude, latitude, x, y], with x and y as a GeoTIFF stores them. Then, at
