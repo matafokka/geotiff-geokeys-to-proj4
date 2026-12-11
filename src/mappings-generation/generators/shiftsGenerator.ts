@@ -553,19 +553,23 @@ async function generate() {
 
     let sofar: Pick<Step, "v" | "lon"> | undefined = { v: [0, 0, 0, 0, 0, 0, 0] };
     let geog2D = true;
+    let at = op.source;
 
+    // Each step has to start where the previous one ended. EPSG can use a step backwards (EPSG:4837 does), which would
+    // need its rotations reversed too, so such an operation is left out instead.
     for (const stepCode of path) {
       const step = steps[stepCode];
-      sofar = step ? chain(sofar, step) : undefined;
+      sofar = step && step.source === at ? chain(sofar, step) : undefined;
 
       if (!step || !sofar) {
         break;
       }
 
+      at = step.target;
       geog2D &&= step.geog2D;
     }
 
-    if (sofar) {
+    if (sofar && at === op.target) {
       addBothWays({
         ...sofar,
         acc: op.accuracy,
