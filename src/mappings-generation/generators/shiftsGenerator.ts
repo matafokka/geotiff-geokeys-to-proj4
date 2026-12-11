@@ -42,8 +42,8 @@ import { toDeg } from "@/mappings-generation/generators/utils/toDeg";
 // - Deprecated and superseded operations left out:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7403-L7447
 // - A chain through another datum only when EPSG has no direct link, leaving out the links that need a grid file
-//   PROJ doesn't have (the round trip has none): an operation needs one when a parameter is a file, and PROJ leaves
-//   those out from the start, or in a rerun when nothing else it can run is found:
+//   PROJ doesn't have (the tests' PROJ points use none): an operation needs one when a parameter is a file, and PROJ
+//   leaves those out from the start, or in a rerun when nothing else it can run is found:
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/coordinateoperationfactory.cpp#L4447-L4463
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/operation/singleoperation.cpp#L1755-L1781
 //   https://github.com/OSGeo/PROJ/blob/9.9.0/src/iso19111/factory.cpp#L7525-L7528
