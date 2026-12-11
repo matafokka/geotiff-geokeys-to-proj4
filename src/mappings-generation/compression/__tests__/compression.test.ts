@@ -9,7 +9,6 @@ import { UncompressedProjectionGeoKey } from "@/lib/mappings/uncompressed/Uncomp
 import { ProjCoordTransGeoKey } from "@/lib/mappings/compressed/ProjCoordTransGeoKey";
 import { ProjCoordTransGeoKey as UncompressedProjCoordTransGeoKey } from "@/mappings-generation/predefined-mappings/ProjCoordTransGeoKey";
 import { ProjectionGeoKey } from "@/lib/mappings/compressed/ProjectionGeoKey";
-import type { CRSObj } from "@/mappings-generation/types/CRSObj";
 import { proj4ToKeyValueStrings } from "@/shared/utils/proj4";
 import { PCSKeys } from "@/lib/mappings/compressed/PCSKeys";
 import { PCSKeys as UncompressedPCSKeys } from "@/mappings-generation/predefined-mappings/PCSKeys";
@@ -44,7 +43,6 @@ function getFiles() {
       uncompressed: UncompressedGeogGeodeticDatumGeoKey,
     },
     { name: "GeogEllipsoidGeoKey", compressed: GeogEllipsoidGeoKey, uncompressed: UncompressedGeogEllipsoidGeoKey },
-    { name: "ProjectionGeoKey", compressed: ProjectionGeoKey, uncompressed: UncompressedProjectionGeoKey },
     { name: "ProjCoordTransGeoKey", compressed: ProjCoordTransGeoKey, uncompressed: UncompressedProjCoordTransGeoKey },
   ];
 
@@ -61,21 +59,39 @@ function getFiles() {
     }
   }
 
-  const crsFixtures = new FileFixtures("CRS");
-  files.push(crsFixtures);
+  interface WithProj {
+    p: string;
+  }
 
-  for (const key in CRS) {
-    const value = CRS[key];
-    const origValue = UncompressedCRS[key];
+  type WithPRojRecord = Record<string, string | number | WithProj | undefined>;
 
-    switch (typeof value) {
-      case "string":
-        crsFixtures.fixtures.push({ epsgIndex: key, compressed: value, uncompressed: origValue as string });
-        break;
+  interface WithProjMapping {
+    name: string;
+    compressed: WithPRojRecord;
+    uncompressed: WithPRojRecord;
+  }
 
-      case "object":
-        crsFixtures.fixtures.push({ epsgIndex: key, compressed: value.p, uncompressed: (origValue as CRSObj).p });
-        break;
+  const withP: WithProjMapping[] = [
+    { name: "CRS", compressed: CRS, uncompressed: UncompressedCRS },
+    { name: "Proj", compressed: ProjectionGeoKey, uncompressed: UncompressedProjectionGeoKey },
+  ];
+
+  for (const { name, compressed, uncompressed } of withP) {
+    const fixtures = new FileFixtures(name);
+
+    for (const key in compressed) {
+      const value = compressed[key];
+      const origValue = uncompressed[key];
+
+      switch (typeof value) {
+        case "string":
+          fixtures.fixtures.push({ epsgIndex: key, compressed: value, uncompressed: origValue as typeof value });
+          break;
+
+        case "object":
+          fixtures.fixtures.push({ epsgIndex: key, compressed: value.p, uncompressed: (origValue as typeof value).p });
+          break;
+      }
     }
   }
 

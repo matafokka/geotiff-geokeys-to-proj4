@@ -1,3 +1,4 @@
+import type { SpecialCaseError } from "@/shared/special-cases/resolveSpecialCases";
 import type { GeoKeys } from "@/shared/types/GeoKeys";
 
 /** Which geokeys are not supported. Values are geokeys' EPSG codes. */
@@ -95,4 +96,11 @@ export interface ConversionErrors extends GeokeysNotSupportedErrors {
    * Value is EPSG datum code.
    */
   verticalDatumsNotSupported?: number;
+
+  /**
+   * A special case has not been processed correctly.
+   *
+   * Value is a self-descriptive error code.
+   */
+  specialCaseError?: SpecialCaseError;
 }

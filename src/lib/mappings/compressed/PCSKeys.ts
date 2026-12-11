@@ -11,7 +11,7 @@ export const PCSKeys: PCSKeysMappings = [
   {
     "ProjStdParallel1GeoKey": {
       "u": 1,
-      "p": "Y"
+      "p": ";"
     },
     "ProjStdParallel2GeoKey": {
       "u": 1,
@@ -61,7 +61,7 @@ export const PCSKeys: PCSKeysMappings = [
     },
     "ProjStdParallelGeoKey": {
       "u": 1,
-      "p": "Y"
+      "p": ";"
     }
   },
   {

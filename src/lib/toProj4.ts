@@ -55,6 +55,7 @@ export function toProj4(geoKeys: GeoKeys) {
   let x = 1;
   let y = 1;
   let z = 1;
+  let method: number | undefined;
   const errors: ConversionErrors = {};
 
   // First, get CRS, both geographic and projected
@@ -76,9 +77,10 @@ export function toProj4(geoKeys: GeoKeys) {
         proj = decompressProj4(crs);
       } else {
         proj = decompressProj4(crs.p);
-        x = crs.x;
-        y = crs.y;
+        x = crs.x ?? x;
+        y = crs.y ?? y;
         z = crs.z ?? z;
+        method = crs.m;
       }
     } else if (crsKey !== USER_DEFINED) {
       errors.CRSNotSupported = crsKey;
@@ -259,8 +261,18 @@ export function toProj4(geoKeys: GeoKeys) {
   if (geoKeys.ProjectionGeoKey !== undefined && geoKeys.ProjectionGeoKey !== USER_DEFINED) {
     const conversion = ProjectionGeoKey[geoKeys.ProjectionGeoKey];
 
+    // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
     if (conversion) {
-      proj += " " + decompressProj4(conversion);
+      let conversionStr: string;
+
+      if (typeof conversion === "object") {
+        conversionStr = conversion.p;
+        method = conversion.m;
+      } else {
+        conversionStr = conversion;
+      }
+
+      proj += " " + decompressProj4(conversionStr);
     } else {
       errors.conversionNotSupported = geoKeys.ProjectionGeoKey;
     }
@@ -313,7 +325,7 @@ export function toProj4(geoKeys: GeoKeys) {
   //---------------------//
 
   const projObj = proj4ToObj(proj);
-  finalizeProj4(projObj, geoKeys);
+  finalizeProj4(projObj, geoKeys, method, errors);
   proj = objToProj4(projObj, KEYS_ORDER);
 
   //------------//

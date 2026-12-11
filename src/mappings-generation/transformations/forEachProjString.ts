@@ -14,11 +14,7 @@ export function forEachProjString(cb: (str: string, id: number) => string | void
   let id = 0;
   const wrappedCb = (str: string) => cb(str, id++) ?? str;
 
-  const plainObjects: Record<string, string | undefined>[] = [
-    datumsGenerator,
-    ellipsoidsGenerator,
-    conversionsGenerator,
-  ]
+  const plainObjects: Record<string, string | undefined>[] = [datumsGenerator, ellipsoidsGenerator]
     .filter((gen) => gen.writable)
     .map((gen) => gen.state)
     .concat([ProjCoordTransGeoKey]);
@@ -29,17 +25,20 @@ export function forEachProjString(cb: (str: string, id: number) => string | void
     }
   }
 
-  for (const key in crsGenerator.state) {
-    const value = crsGenerator.state[key];
+  const withProj = [crsGenerator.state, conversionsGenerator.state];
 
-    switch (typeof value) {
-      case "string":
-        crsGenerator.state[key] = wrappedCb(value);
-        break;
+  for (const state of withProj) {
+    for (const key in state) {
+      const value = state[key];
 
-      case "object": {
-        value.p = wrappedCb(value.p);
-        break;
+      switch (typeof value) {
+        case "string":
+          state[key] = wrappedCb(value);
+          break;
+
+        case "object":
+          value.p = wrappedCb(value.p);
+          break;
       }
     }
   }

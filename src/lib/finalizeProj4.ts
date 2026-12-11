@@ -1,27 +1,34 @@
+import type { ConversionErrors } from "@/lib/types/ConversionErrors";
+import { resolveSpecialCases } from "@/shared/special-cases/resolveSpecialCases";
 import type { GeoKeys } from "@/shared/types/GeoKeys";
 import { toFixed } from "@/shared/utils/math";
 
 /**
  * Applies final Proj4 string transformations
  *
- * @param obj Proj4 string tokens
+ * @param projObj Proj4 parameters
  * @param geoKeys Geokeys
  */
-export function finalizeProj4(obj: Record<string, string | undefined>, geoKeys: GeoKeys) {
-  const proj = obj["+proj"];
-  const a = obj["+a"];
-  const b = obj["+b"];
+export function finalizeProj4(
+  projObj: Record<string, string | undefined>,
+  geoKeys: GeoKeys,
+  method: number | undefined,
+  errors: ConversionErrors,
+) {
+  const proj = projObj["+proj"];
+  const a = projObj["+a"];
+  const b = projObj["+b"];
 
   // Some geokeys should be mapped to different Proj4 parameters than specified in PCSKeys
 
   if (proj === "cea") {
-    obj["+lat_ts"] = obj["+lat_1"];
-    delete obj["+lat_1"];
+    projObj["+lat_ts"] = projObj["+lat_1"];
+    delete projObj["+lat_1"];
   }
 
   if (proj === "merc") {
-    obj["+lat_ts"] = obj["+lat_0"];
-    delete obj["+lat_0"];
+    projObj["+lat_ts"] = projObj["+lat_0"];
+    delete projObj["+lat_0"];
   }
 
   // Lambert Conic Conformal (1SP) has one standard parallel, at the latitude of natural origin. PROJ needs it as
@@ -32,8 +39,8 @@ export function finalizeProj4(obj: Record<string, string | undefined>, geoKeys: 
   //
   // > For a one standard parallel Lambert the natural origin of the projected coordinate system is the intersection
   // > of the standard parallel with the longitude of origin (central meridian).
-  if (proj === "lcc" && obj["+lat_1"] === undefined && obj["+lat_0"] !== undefined) {
-    obj["+lat_1"] = obj["+lat_0"];
+  if (proj === "lcc" && projObj["+lat_1"] === undefined && projObj["+lat_0"] !== undefined) {
+    projObj["+lat_1"] = projObj["+lat_0"];
   }
 
   const crsCode = geoKeys.ProjectedCRSGeoKey ?? geoKeys.ProjectedCSTypeGeoKey;
@@ -42,22 +49,28 @@ export function finalizeProj4(obj: Record<string, string | undefined>, geoKeys: 
   // Original CRS defines an ellipsoid for some reason, it also should be replaced with a sphere.
   // See: https://github.com/matafokka/geotiff-geokeys-to-proj4/issues/7
 
-  if (crsCode === 3857 && obj["+a"]) {
-    obj["+b"] = obj["+a"];
+  if (crsCode === 3857 && projObj["+a"]) {
+    projObj["+b"] = projObj["+a"];
   }
 
   // These projections don't work with spheres, Proj4 requires +approx parameter in this case
   if (a === b && a !== undefined && (proj === "tmerc" || proj === "utm" || proj === "etmerc")) {
-    delete obj["+approx"];
+    delete projObj["+approx"];
+  }
+
+  const specialCaseError = resolveSpecialCases(projObj, method);
+
+  if (specialCaseError) {
+    errors.specialCaseError = specialCaseError;
   }
 
   // Prettify numbers
-  for (const key in obj) {
-    const value = obj[key];
+  for (const key in projObj) {
+    const value = projObj[key];
     const float = toFixed(Number(value || "-"));
 
     if (!isNaN(float)) {
-      obj[key] = float + "";
+      projObj[key] = float + "";
     }
   }
 }

@@ -7,6 +7,8 @@ import { radToDeg } from "@/shared/utils/math";
 import { toDeg } from "@/mappings-generation/generators/utils/toDeg";
 import { unitsGenerator } from "@/mappings-generation/generators/unitsGenerator";
 import { objToProj4 } from "@/shared/utils/proj4";
+import type { ConversionObj } from "@/mappings-generation/types/ConversionObj";
+import { isSpecialCaseMethod } from "@/shared/special-cases/resolveSpecialCases";
 
 interface Row extends WithEpsgId {
   method: number;
@@ -19,9 +21,10 @@ interface Row extends WithEpsgId {
 
 const angularUnitsSubstrings = ["lat", "lon", "alpha", "gamma"];
 
-export const conversionsGenerator = mappingGenerator<Row, string>({
+export const conversionsGenerator = mappingGenerator<Row, string | ConversionObj>({
   name: "ProjectionGeoKey",
-  type: "string",
+  type: "string | ConversionObj",
+  before: ['import type { ConversionObj } from "@/mappings-generation/types/ConversionObj"'],
 
   jsdoc: [
     "Maps EPSG conversions to their Proj4 definitions.",
@@ -97,22 +100,12 @@ export const conversionsGenerator = mappingGenerator<Row, string>({
       params["+" + paramDef] = value;
     }
 
-    // Exceptions
+    const proj = method + " " + objToProj4(params);
 
-    // Polar Stereographic (variants B and C). If +lat_0 is not set, use North or South Pole by default.
-    // Infer the Pole's hemisphere by the sign of latitude of true scale.
-    // Since the projection covers only one hemisphere, this inference is correct.
-
-    if ((row.method === 9829 || row.method === 9830) && params["+lat_0"] === undefined) {
-      const latTs = params["+lat_ts"];
-
-      if (latTs === undefined) {
-        throw new Error("Cannot infer +lat_0 for Polar Stereographic: latitude of true scale is not set.");
-      }
-
-      params["+lat_0"] = Math.sign(latTs) * 90;
+    if (isSpecialCaseMethod(row.method)) {
+      return { p: proj, m: row.method };
     }
 
-    return method + " " + objToProj4(params);
+    return proj;
   },
 });

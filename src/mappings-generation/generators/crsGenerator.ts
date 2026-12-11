@@ -118,6 +118,8 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
   dependencies: [datumsGenerator, verticalCsGenerator, unitsGenerator, conversionsGenerator],
 
   onEach: (row, fetchedCRS) => {
+    // Combine compound CRS into a single object
+
     // Due to sorting, compound CRS come last
     if (row.type === "compound") {
       const horizontalCRS = fetchedCRS[row.compound_horizontal_crs!];
@@ -142,8 +144,19 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
       return verticalCsGenerator.state[row.cs_id!] ?? verticalCsGenerator.state[row.base_crs_cs_code!];
     }
 
+    // Get datum
+
+    const datum = datumsGenerator.state[row.datum!] ?? datumsGenerator.state[row.base_datum!];
+
+    if (!datum) {
+      return;
+    }
+
+    // Get conversion and its method
+
     let conversion = conversionsGenerator.state[row.conversion!];
 
+    // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions
     if (!conversion) {
       if (row.type === "projected") {
         return;
@@ -152,25 +165,43 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
       conversion = "+proj=" + (row.type === "geocentric" ? "geocent" : "longlat");
     }
 
-    const datum = datumsGenerator.state[row.datum!] ?? datumsGenerator.state[row.base_datum!];
+    let method: number | undefined;
+    let conversionStr: string;
 
-    if (!datum) {
-      return;
+    if (typeof conversion === "object") {
+      method = conversion.m;
+      conversionStr = conversion.p;
+    } else {
+      conversionStr = conversion;
     }
 
-    const conversionKeys = proj4ToObj(conversion);
-    const datumKeys = proj4ToObj(datum);
+    // Begin building CRS
 
-    for (const key in datumKeys) {
-      conversionKeys[key] = datumKeys[key];
-    }
+    const projObj: Record<string, string | undefined> = { ...proj4ToObj(conversionStr), ...proj4ToObj(datum) };
 
-    // Merge keys into a string
+    // Work on the final object
 
-    let projStr = objToProj4(conversionKeys);
+    const ret = (meta: Partial<CRSObj> = {}): string | CRSObj | undefined => {
+      meta.p = objToProj4(projObj);
+      meta.m = method;
+
+      let keysCount = 0;
+
+      for (const key in meta) {
+        const typedKey = key as keyof CRSObj;
+
+        if (meta[typedKey] === undefined) {
+          delete meta[typedKey];
+        } else {
+          keysCount++;
+        }
+      }
+
+      return keysCount === 1 ? meta.p! : (meta as CRSObj);
+    };
 
     if (!row.cs_name) {
-      return projStr;
+      return ret();
     }
 
     // Get orientation, i.e. +axis parameter
@@ -280,18 +311,18 @@ export const crsGenerator = mappingGenerator<Row, string | number | CRSObj>({
     // east axes to east, north, and keeps any other order as EPSG gives it. So "neu" means Proj4's default, "enu", for a
     // GeoTIFF, and writing it would swap the coordinates. Both are left out, as PROJ leaves them out.
     if (isOrientationValid && orientation !== "enu" && orientation !== "neu") {
-      projStr += " +axis=" + orientation;
+      projObj["+axis"] = orientation;
     }
 
     if (!isAngle && uom.x == uom.y && uom.x) {
       if (uom.x !== 1) {
-        projStr += " +to_meter=" + uom.x;
+        projObj["+to_meter"] = uom.x + "";
       }
     } else if (uom.x || uom.y) {
-      return uom.x && uom.y ? { p: projStr, ...uom } : undefined;
+      return uom.x && uom.y ? ret(uom) : undefined;
     }
 
-    return projStr;
+    return ret();
   },
 
   onEnd: (crs) => {
