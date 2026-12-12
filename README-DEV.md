@@ -52,3 +52,10 @@ Both are co-located with the code and live inside `__tests__` directory.
 
 The benchmarks are mainly to check if performance optimizations really produce the desired effect. It is best to run
 only one benchmark as to quickly preview the performance changes.
+
+### Testing against PROJ
+
+`src/lib/__tests__/shifts.test.ts` holds CRSs to where [PROJ](https://proj.org/) (what pyproj, GDAL and QGIS use)
+puts them, one for each way the datum shift is chosen: 13 at two points each, 5 at the centre of their area only, and
+two for a prime meridian taken from a longitude rotation. The points come with the CRSs, so the test doesn't need PROJ.
+If a CRS stops landing within 1 cm, the rule its description names has changed.

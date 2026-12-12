@@ -38,7 +38,7 @@ const fixtures: Fixture[] = [
     ProjectedCSTypeGeoKey: 32767,
     ProjectionGeoKey: 32767,
     oldProj4:
-      "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +ellps=clrk66 +a=6378206.4 +b=6356583.8 +pm=0 +no_defs",
+      "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +ellps=clrk66 +a=6378206.4 +b=6356583.8 +pm=0 +towgs84=-8,159,175 +no_defs",
     extProj4: "+proj=cea +lon_0=-117.333333333333 +lat_ts=33.75 +x_0=0 +y_0=0 +datum=NAD27 +units=m +no_defs",
   },
 
@@ -48,7 +48,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 21892,
     oldProj4:
-      "+proj=tmerc +lat_0=4.599047222222 +lon_0=-74.080916666667 +k_0=1 +x_0=1000000 +y_0=1000000 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +towgs84=307,304,-318 +no_defs",
+      "+proj=tmerc +lat_0=4.599047222222 +lon_0=-74.080916666667 +k_0=1 +x_0=1000000 +y_0=1000000 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +towgs84=221.899,274.136,-397.554,-2.80844591036,0.448508588913,2.81017234679,-2.199943 +no_defs",
     extProj4:
       "+proj=tmerc +lat_0=4.599047222222222 +lon_0=-74.08091666666667 +k=1 +x_0=1000000 +y_0=1000000 +ellps=intl +towgs84=307,304,-318,0,0,0,0 +units=m +no_defs",
   },
@@ -73,7 +73,7 @@ const fixtures: Fixture[] = [
     GTRasterTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 27591,
     oldProj4:
-      "+proj=lcc +lat_0=49.5 +lon_0=0 +lat_1=49.5 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +no_defs",
+      "+proj=lcc +lat_0=49.5 +lon_0=0 +lat_1=49.5 +k_0=0.999877341 +x_0=600000 +y_0=200000 +ellps=clrk80ign +a=6378249.2 +b=6356515 +pm=2.33722917 +towgs84=-168,-60,320 +no_defs",
     extProj4:
       "+proj=lcc +lat_1=49.50000000000001 +lat_0=49.50000000000001 +lon_0=0 +k_0=0.999877341 +x_0=600000 +y_0=200000 +a=6378249.2 +b=6356515 +towgs84=-168,-60,320,0,0,0,0 +pm=paris +units=m +no_defs",
   },
@@ -201,7 +201,7 @@ const fixtures: Fixture[] = [
     GTModelTypeGeoKey: 1,
     ProjectedCSTypeGeoKey: 2985,
     oldProj4:
-      "+proj=stere +lat_0=-90 +lon_0=140 +lat_ts=-67 +x_0=300000 +y_0=-2299363.487830601 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +no_defs",
+      "+proj=stere +lat_0=-90 +lon_0=140 +lat_ts=-67 +x_0=300000 +y_0=-2299363.487830601 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +towgs84=365,194,166 +no_defs",
     extProj4:
       "+proj=stere +lat_0=-90 +lon_0=140 +lat_ts=-67 +x_0=300000 +y_0=-2299363.487830601 +ellps=intl +a=6378388 +b=6356911.9461279465 +pm=0 +no_defs",
   },
